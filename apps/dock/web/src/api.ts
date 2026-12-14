@@ -55,7 +55,7 @@ export interface DockInfo {
   scheme: string;
   subnets: string[];
   home: string;
-  /** 能不能弹系统的选择文件夹对话框（只有 macOS） */
+  /** 能不能弹系统的选择文件夹对话框、在 Finder 中显示书的目录（只有 macOS） */
   canPick: boolean;
 }
 
@@ -74,6 +74,8 @@ export const api = {
   stop: () => call<unknown>('POST', '/api/job/stop', {}),
   /** 断开连接：手机结束接收模式 */
   disconnect: () => call<unknown>('POST', '/api/disconnect', {}),
+  /** 在 Finder 中显示这本书的目录 */
+  reveal: (id: string) => call<unknown>('POST', '/api/reveal', { id }),
   notes: () => call<{ written: number; count: number; total: number }>('POST', '/api/notes', {}),
   backup: () => call<{ exportedAt: number; progress: unknown[]; highlights: unknown[] }>('POST', '/api/backup', {}),
 };

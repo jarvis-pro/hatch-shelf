@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pushable, pushBytes, statusOf, type LibBook, type PhoneState } from './types';
+import { explain, pushable, pushBytes, statusOf, type LibBook, type PhoneState } from './types';
 
 const book = (over: Partial<LibBook> = {}): LibBook => ({
   id: 'b1',
@@ -65,5 +65,30 @@ describe('书的状态', () => {
     const synced = online({ books: [{ id: 'b1', title: '书', updated: null, hash: 'h1' }], ...audio });
     expect(pushBytes(book(), synced)).toBe(5000);
     expect(pushBytes(book(), online())).toBe(100);
+  });
+});
+
+describe('详情里的状态说明', () => {
+  const synced = online({ books: [{ id: 'b1', title: '书', updated: null, hash: 'h1' }] });
+
+  it('不能勾选的书说得出原因', () => {
+    expect(explain(book({ errors: ['x'], hash: null }), synced, false).label).toBe('校验未通过');
+    expect(explain(book(), { status: 'offline' }, false).label).toBe('还没和手机比对');
+    expect(explain(book(), null, false).label).toBe('还没和手机比对');
+    expect(explain(book(), synced, false).label).toBe('已同步');
+  });
+
+  it('能勾选的书说明要推什么', () => {
+    expect(explain(book(), online(), false).label).toBe('新书');
+    expect(explain(book({ hash: 'h2' }), synced, false).label).toBe('有更新');
+    const audio = explain(book({ audio: 5 }), { ...synced, audioMissing: { b1: 2 } } as PhoneState, false);
+    expect(audio.label).toBe('缺原声');
+    expect(audio.text).toContain('2 章');
+  });
+
+  it('推送中的书暂时不能勾，但校验错误和没连上手机优先说', () => {
+    expect(explain(book(), online(), true).label).toBe('正在推送');
+    expect(explain(book({ errors: ['x'], hash: null }), online(), true).label).toBe('校验未通过');
+    expect(explain(book(), { status: 'offline' }, true).label).toBe('还没和手机比对');
   });
 });

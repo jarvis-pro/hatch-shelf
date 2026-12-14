@@ -191,6 +191,16 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       return json(res, 200, { path: picked });
     }
 
+    case 'POST /api/reveal': {
+      // 详情里的「在 Finder 中显示」：只认最近一次扫描到的书，不接受任意路径
+      if (!canPick) throw new HttpError(501, '只有 macOS 上能在 Finder 中显示');
+      const body = (await readBody(req)) as { id?: unknown };
+      const dir = typeof body.id === 'string' ? bookDirOf(body.id) : undefined;
+      if (!dir || !existsSync(dir)) throw new HttpError(404, '找不到这本书的目录');
+      execFile('open', ['-R', dir]);
+      return json(res, 200, { ok: true });
+    }
+
     case 'GET /api/qr': {
       const text = url.searchParams.get('text') ?? '';
       const svg = await QRCode.toString(text, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#111318', light: '#0000' } });

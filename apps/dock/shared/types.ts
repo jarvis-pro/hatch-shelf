@@ -63,6 +63,22 @@ export function pushable(b: LibBook, phone: PhoneState | null): boolean {
   return s === 'new' || s === 'update' || (s === 'synced' && phone?.status === 'online' && (phone.audioMissing[b.id] ?? 0) > 0);
 }
 
+/**
+ * 这本书现在是什么状态、为什么能或不能勾选：详情里的那一句话。
+ * locked 表示正在推送，这时所有书都暂时不能勾
+ */
+export function explain(b: LibBook, phone: PhoneState | null, locked: boolean): { tone: 'danger' | 'idle' | 'wait' | 'accent' | 'warn' | 'ok'; label: string; text: string } {
+  const s = statusOf(b, phone);
+  const missing = phone?.status === 'online' ? (phone.audioMissing[b.id] ?? 0) : 0;
+  if (s === 'error') return { tone: 'danger', label: '校验未通过', text: '修好下面的问题之前不能推送' };
+  if (s === 'unknown') return { tone: 'idle', label: '还没和手机比对', text: '手机没连上，不知道手机上有没有这本书' };
+  if (locked) return { tone: 'wait', label: '正在推送', text: '这次推送结束后才能再勾选' };
+  if (s === 'new') return { tone: 'accent', label: '新书', text: '手机上还没有' };
+  if (s === 'update') return { tone: 'warn', label: '有更新', text: '书库里的内容和手机上的不一样' };
+  if (missing) return { tone: 'warn', label: '缺原声', text: `书已同步，手机还缺 ${missing} 章原声` };
+  return { tone: 'ok', label: '已同步', text: '和手机上的一致，没有要推的' };
+}
+
 /** 推这本书实际要传多少字节：新书和有更新的传书的包，再加上手机缺的原声；只补原声的书不再传包 */
 export function pushBytes(b: LibBook, phone: PhoneState | null): number {
   const s = statusOf(b, phone);

@@ -1,5 +1,6 @@
 import { Check, CircleAlert, Info, Unplug, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { EXIT_MS } from './motion';
 
 export interface Notice {
   text: string;
@@ -14,10 +15,10 @@ const ICONS: Record<NonNullable<Notice['icon']>, LucideIcon> = { check: Check, x
 const DEFAULT_ICON = { ok: 'check', error: 'x', info: 'info' } as const;
 /** 成功和提示 4 秒，失败 6 秒 */
 const DURATION = { ok: 4000, info: 4000, error: 6000 };
-const LEAVE_MS = 220;
 
 /**
- * 通用 Toast（设计稿「组件 / Toast」与「⑥ 通用 Toast」，左侧色条卡片）：一次性的结果都用它，顶栏下方居中，自动消失，鼠标停在上面时不消失。
+ * 通用 Toast：一次性的结果都用它，顶栏下方居中，自动消失，鼠标停在上面时不消失。
+ * 材质和手机菜单、书的详情同一种浮层，图标放在按语气着色的小圆里（设计稿里还是旧的左侧色条卡片）。
  * 同一时间只有一条，新的替换旧的
  */
 export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): void }) {
@@ -46,7 +47,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone(): voi
       setShown(null);
       setLeaving(false);
       done.current();
-    }, LEAVE_MS);
+    }, EXIT_MS);
     return () => clearTimeout(id);
   }, [leaving]);
 

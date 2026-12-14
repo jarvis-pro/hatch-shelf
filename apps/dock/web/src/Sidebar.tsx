@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { LibBook } from '../../shared/types';
 import type { Filter, StatusFilter } from './Books';
 
@@ -13,11 +14,17 @@ const STATUS: [StatusFilter, string, string | null][] = [
 export function Sidebar({
   books,
   counts,
+  loading,
+  online,
   filter,
   onFilter,
 }: {
   books: LibBook[];
   counts: Record<StatusFilter, number>;
+  /** 书库还在读：数字先不写，分组先画几条占位 */
+  loading: boolean;
+  /** 手机没连上时，要和手机比对才知道的数量写「—」，不写 0 */
+  online: boolean;
   filter: Filter;
   onFilter(f: Filter): void;
 }) {
@@ -33,10 +40,16 @@ export function Sidebar({
         >
           {color && <span className="dot" style={{ background: color }} />}
           <span className="name">{label}</span>
-          <span className="count">{counts[key]}</span>
+          {!loading && <span className="count">{online || key === 'all' || key === 'error' ? counts[key] : '—'}</span>}
         </button>
       ))}
       <div className="label gap">分组</div>
+      {loading &&
+        [72, 88, 64, 48, 80].map((w) => (
+          <span key={w} className="placeholder">
+            <i className="skeleton-line" style={{ '--w': `${w}px` } as CSSProperties} />
+          </span>
+        ))}
       {groups.map(([g, n]) => (
         <button key={g} className={`item ${filter.group === g ? 'on' : ''}`} onClick={() => onFilter({ ...filter, status: 'all', group: g })}>
           <span className="name">{g}</span>

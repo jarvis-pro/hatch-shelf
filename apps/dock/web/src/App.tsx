@@ -5,6 +5,7 @@ import { Books, type Filter } from './Books';
 import { ConnectModal } from './ConnectModal';
 import { FirstRun } from './FirstRun';
 import { FloatBar } from './FloatBar';
+import { usePresence } from './motion';
 import { Sidebar } from './Sidebar';
 import { Toast, type Notice } from './Toast';
 import { TopBar } from './TopBar';
@@ -45,6 +46,8 @@ export function App() {
   const [job, setJob] = useState<Job | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<'notes' | 'backup' | null>(null);
+  // 扫码弹窗关掉后多留一会儿播退场
+  const connectModal = usePresence(connecting && info ? info : null);
 
   useEffect(() => {
     void api.info().then(setInfo);
@@ -299,23 +302,29 @@ export function App() {
         onDisconnect={disconnect}
       />
       <main className="main">
-        <Sidebar books={books} counts={counts} filter={filter} onFilter={setFilter} />
+        <Sidebar books={books} counts={counts} loading={library === null} online={phone?.status === 'online'} filter={filter} onFilter={setFilter} />
         <section className="panel">
           <Books
             books={books}
+            booksDir={library?.booksDir ?? ''}
+            canReveal={info?.canPick ?? false}
+            loading={library === null}
             phone={phone}
+            phoneName={phoneName}
             job={job}
             filter={filter}
             onQuery={(query) => setFilter((f) => ({ ...f, query }))}
             selected={selected}
             selectable={selectable}
             onToggle={toggle}
+            onConnect={() => setConnecting(true)}
           />
           <FloatBar
             phone={phone}
             job={job}
             chosen={chosen}
             busy={busy}
+            onClear={() => setSelected(new Set())}
             onPush={() => void push()}
             onStop={() => void api.stop()}
             onNotes={() => void pullNotes()}
@@ -323,11 +332,12 @@ export function App() {
           />
         </section>
       </main>
-      {connecting && info && (
+      {connectModal.shown && (
         <ConnectModal
-          info={info}
+          info={connectModal.shown}
           phone={phone}
           pairKey={pairKey}
+          leaving={connectModal.leaving}
           onKey={(k) => {
             saved.set('pairKey', k);
             setPairKey(k);

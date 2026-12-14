@@ -1,6 +1,7 @@
 import { FolderOpen, Smartphone, Unplug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { PhoneState } from '../../shared/types';
+import { useMorphWidth, usePresence } from './motion';
 
 /**
  * 顶栏：品牌、当前书库（可更换）、手机（设计稿 ⑧）。同一时间只连一台手机：
@@ -43,6 +44,9 @@ export function TopBar({
         ? ['warn', '需要更新手机上的书巢']
         : ['wait', '等待打开接收'];
   if (menu && !phoneName) setMenu(false);
+  // 菜单收起后多留一会儿播退场；胶囊上的字变了（等待 → 已连接）宽度平滑过去
+  const menuFor = usePresence(menu && name ? name : null);
+  const pill = useMorphWidth<HTMLButtonElement>();
 
   return (
     <header className="topbar">
@@ -66,6 +70,8 @@ export function TopBar({
         <div className="phone-anchor">
           <button
             className={`pill phone${menu ? ' open' : ''}`}
+            ref={pill}
+            aria-expanded={phoneName ? menu : undefined}
             onClick={() => (phoneName ? setMenu((v) => !v) : onConnect())}
             title={phoneName ? '手机' : '扫码连接手机'}
           >
@@ -73,9 +79,10 @@ export function TopBar({
             <b>{label}</b>
             {sub && <span className="mono dim">{sub}</span>}
           </button>
-          {menu && name && (
+          {menuFor.shown && (
             <PhoneMenu
-              name={name}
+              name={menuFor.shown}
+              leaving={menuFor.leaving}
               status={status}
               foot={
                 online
@@ -97,6 +104,7 @@ export function TopBar({
 
 function PhoneMenu({
   name,
+  leaving,
   status,
   foot,
   pushing,
@@ -104,6 +112,7 @@ function PhoneMenu({
   onDisconnect,
 }: {
   name: string;
+  leaving: boolean;
   status: [string, string];
   foot: string;
   pushing: boolean;
@@ -129,7 +138,7 @@ function PhoneMenu({
 
   if (confirm && onDisconnect) {
     return (
-      <div className="phone-menu confirm" ref={ref} role="dialog" aria-label="确认断开">
+      <div key="confirm" className={`phone-menu confirm${leaving ? ' leaving' : ''}`} ref={ref} role="dialog" aria-label="确认断开">
         <span className="pm-icon danger">
           <Unplug size={18} />
         </span>
@@ -159,7 +168,7 @@ function PhoneMenu({
   }
 
   return (
-    <div className="phone-menu" ref={ref} role="menu">
+    <div className={`phone-menu${leaving ? ' leaving' : ''}`} ref={ref} role="menu">
       <div className="pm-head">
         <span className="pm-icon">
           <Smartphone size={18} />

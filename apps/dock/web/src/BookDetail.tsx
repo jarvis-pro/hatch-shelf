@@ -1,0 +1,203 @@
+import { AudioLines, Check, Copy, FolderOpen, Highlighter, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import { explain, pushBytes, statusOf, type LibBook, type PhoneState } from '../../shared/types';
+import { api, mb } from './api';
+
+const WIDTH = 300;
+const GAP = 12;
+const EDGE = 12;
+
+/**
+ * 一本书的详情：贴在封面旁边的浮层（列表视图贴在那一行下面）。点封面上的「详情」、在封面上按回车，
+ * 或者点一本不能勾选的书时打开——顺带回答「为什么点了没反应」。校验错误也列在这里
+ */
+export function BookDetail({
+  b,
+  phone,
+  locked,
+  on,
+  can,
+  path,
+  shownPath,
+  canReveal,
+  leaving,
+  onToggle,
+  onClose,
+}: {
+  b: LibBook;
+  phone: PhoneState | null;
+  /** 正在推送，暂时不能勾选 */
+  locked: boolean;
+  on: boolean;
+  can: boolean;
+  /** 书目录的完整路径（复制用）和显示用的短路径（相对 books/） */
+  path: string;
+  shownPath: string;
+  canReveal: boolean;
+  leaving: boolean;
+  onToggle(): void;
+  onClose(): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+
+  // 贴着封面摆：右边放得下放右边，否则左边；列表视图的一行太宽，放在行的下面（或上面）。滚动、改窗口大小时跟着走
+  useLayoutEffect(() => {
+    const place = () => {
+      const tile = document.querySelector<HTMLElement>(`.tile[data-id="${CSS.escape(b.id)}"]`);
+      const el = ref.current;
+      const scroller = tile?.closest('.body');
+      if (!tile || !el || !scroller) return close.current();
+      const row = tile.closest('.list') !== null;
+      const a = (row ? tile : (tile.querySelector('.cover-wrap') ?? tile)).getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      // 封面滚出封面墙了，浮层不再悬在别的东西上面
+      if (a.bottom < view.top || a.top > view.bottom) return close.current();
+      const h = el.offsetHeight;
+      const clampY = (y: number) => Math.max(EDGE, Math.min(y, window.innerHeight - h - EDGE));
+      if (!row && a.right + GAP + WIDTH <= window.innerWidth - EDGE) return setPos({ left: a.right + GAP, top: clampY(a.top), origin: 'left top' });
+      if (!row && a.left - GAP - WIDTH >= EDGE) return setPos({ left: a.left - GAP - WIDTH, top: clampY(a.top), origin: 'right top' });
+      const below = a.bottom + 6 + h <= window.innerHeight - EDGE;
+      const left = Math.max(EDGE, Math.min(row ? a.right - WIDTH : a.left, window.innerWidth - WIDTH - EDGE));
+      setPos({ left, top: below ? a.bottom + 6 : Math.max(EDGE, a.top - 6 - h), origin: below ? 'right top' : 'right bottom' });
+    };
+    place();
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
+    };
+  }, [b.id, b.errors.length, b.warnings.length]);
+
+  // 点浮层和这本书以外的地方、按 Esc 收起；点这本书自己由封面的点击处理（勾选或收起）
+  useEffect(() => {
+    const down = (e: MouseEvent) => {
+      const t = e.target as Node;
+      const tile = document.querySelector(`.tile[data-id="${CSS.escape(b.id)}"]`);
+      if (!ref.current?.contains(t) && !tile?.contains(t)) close.current();
+    };
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', down);
+      document.removeEventListener('keydown', key);
+    };
+  }, [b.id]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(id);
+  }, [copied]);
+
+  const online = phone?.status === 'online';
+  const status = explain(b, phone, locked);
+  const s = statusOf(b, phone);
+  const missing = online ? (phone.audioMissing[b.id] ?? 0) : 0;
+  const missingBytes = online ? (phone.audioMissingBytes[b.id] ?? 0) : 0;
+  const notes = online ? (phone.notes[b.id] ?? 0) : 0;
+  const zip = s === 'new' || s === 'update';
+  const style: CSSProperties = pos ? { left: pos.left, top: pos.top, transformOrigin: pos.origin } : { visibility: 'hidden' };
+
+  return createPortal(
+    <div className={`book-detail${leaving ? ' leaving' : ''}`} ref={ref} style={style} role="dialog" aria-label={`《${b.title}》的详情`}>
+      <div className="bd-head">
+        <div>
+          <b>{b.title}</b>
+          {b.subtitle && <span>{b.subtitle}</span>}
+        </div>
+        <button className="close" onClick={onClose} aria-label="关闭">
+          <X size={14} />
+        </button>
+      </div>
+      <p className="bd-status">
+        <span className={`dot ${status.tone}`} />
+        <b>{status.label}</b>
+        {status.text}
+      </p>
+      {b.errors.length > 0 && (
+        <ul className="bd-list danger">
+          {b.errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      <dl>
+        <dt>分类</dt>
+        <dd>{b.category ?? b.group}</dd>
+        <dt>内容</dt>
+        <dd>
+          {b.chapters} 章{b.bytes > 0 && ` · ${mb(b.bytes)}`}
+        </dd>
+        <dt>原声</dt>
+        <dd>
+          {b.audio > 0 ? (
+            <>
+              <AudioLines size={12} strokeWidth={2.4} /> 书库录了 {b.audio} 章
+              {(s === 'update' || s === 'synced') && (missing ? `，手机缺 ${missing} 章` : '，手机上齐了')}
+            </>
+          ) : (
+            <span className="dim">没有录</span>
+          )}
+        </dd>
+        {notes > 0 && (
+          <>
+            <dt>笔记</dt>
+            <dd>
+              <Highlighter size={12} /> 手机上有 {notes} 条还没拉回书库
+            </dd>
+          </>
+        )}
+        <dt>改动</dt>
+        <dd>{new Date(b.mtime).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
+        {can && (
+          <>
+            <dt>会推送</dt>
+            <dd>{[zip && `书 ${mb(b.bytes)}`, missing > 0 && `原声 ${missing} 章 ${mb(missingBytes)}`].filter(Boolean).join(' + ') || mb(pushBytes(b, phone))}</dd>
+          </>
+        )}
+      </dl>
+      {b.warnings.length > 0 && (
+        <ul className="bd-list">
+          {b.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
+      <div className="bd-path">
+        <span className="mono" title={path}>
+          {shownPath}
+        </span>
+        <button
+          title="复制路径"
+          aria-label="复制路径"
+          onClick={() => void navigator.clipboard.writeText(path).then(() => setCopied(true), () => setError('没能复制路径'))}
+        >
+          {copied ? <Check size={13} strokeWidth={2.6} /> : <Copy size={13} />}
+        </button>
+        {canReveal && (
+          <button title="在 Finder 中显示" aria-label="在 Finder 中显示" onClick={() => void api.reveal(b.id).catch((e: Error) => setError(e.message))}>
+            <FolderOpen size={13} />
+          </button>
+        )}
+      </div>
+      {error && <p className="bd-error">{error}</p>}
+      {b.errors.length > 0 && <p className="bd-foot">修好后 Dock 会自动重新读取；也可以在仓库里运行 pnpm shelf-pack check 查看。</p>}
+      {can && (
+        <button className={`bd-action${on ? ' on' : ''}`} onClick={onToggle}>
+          {on ? '取消勾选' : '勾选这本书'}
+        </button>
+      )}
+    </div>,
+    document.body,
+  );
+}

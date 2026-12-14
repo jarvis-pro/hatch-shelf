@@ -171,6 +171,8 @@
 
 * {
   box-sizing: border-box;
+  /* 整页和各个滚动区都不要橡皮筋回弹，像原生 App 一样滚到头就停 */
+  overscroll-behavior: none;
 }
 html,
 body,

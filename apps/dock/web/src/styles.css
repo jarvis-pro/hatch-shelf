@@ -2131,3 +2131,127 @@ button.primary.big:hover:not(:disabled) {
     animation: none;
   }
 }
+
+/*
+ * 在 Dock 里读书（Reader.tsx，README 第 5.2 节「在 Dock 里读书」）：和书库同一副骨架，左边侧栏换成章节和本章目录，
+ * 右边面板里是手机上同一份阅读器（iframe）。正文的样式归阅读器（packages/reader/src/style.css），这里不碰
+ */
+.main[hidden] {
+  display: none;
+}
+.reader-side {
+  width: 248px;
+}
+.reader-back {
+  color: var(--fg2);
+  margin-bottom: 6px;
+}
+.reader-book {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 12px 10px;
+}
+.reader-book b {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.reader-book span {
+  color: var(--fg3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.reader-chapter .item {
+  width: 100%;
+}
+.reader-chapter .count {
+  flex: none;
+}
+.reader-toc {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 6px 22px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line-strong);
+  animation: rise-in-flat var(--dur) var(--ease-out);
+}
+.toc-item {
+  padding: 5px 8px;
+  border-radius: var(--r-s);
+  --press: 0.985;
+  text-align: left;
+  color: var(--fg3);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toc-item.level-3 {
+  padding-left: 18px;
+}
+.toc-item:hover {
+  background: var(--glass-hover);
+  color: var(--fg2);
+}
+.toc-item.on {
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+.reader-panel .toolbar {
+  border-bottom: 1px solid var(--line);
+}
+.reader-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+}
+.reader-tools button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  color: var(--fg2);
+}
+.reader-tools button:hover:not(:disabled) {
+  background: var(--thumb);
+  color: var(--fg);
+  box-shadow: var(--e-1);
+}
+.reader-font {
+  min-width: 22px;
+  text-align: center;
+  color: var(--fg2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.reader-error {
+  margin: 0;
+  padding: 10px 24px;
+  color: var(--danger-fg);
+  background: var(--danger-soft);
+}
+/* 阅读器自己画纸面底色（亮 / 暗跟着 setTheme 换），iframe 铺满面板剩下的部分 */
+.reader-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  display: block;
+}
+.bd-actions {
+  display: flex;
+  gap: 8px;
+}
+.bd-actions .bd-action {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}

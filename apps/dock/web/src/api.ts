@@ -1,7 +1,7 @@
-import type { Job, LibraryResponse, PhoneState } from '../../shared/types';
+import type { BookContent, Job, LibraryResponse, PhoneState } from '../../shared/types';
 
 /** 浏览器里记住的东西：书库路径、配对密钥、手机地址都只在 localStorage，服务端不落盘 */
-const KEYS = { library: 'dock.library', pairKey: 'dock.pairKey', phone: 'dock.phone', phoneName: 'dock.phoneName', view: 'dock.view' } as const;
+const KEYS = { library: 'dock.library', pairKey: 'dock.pairKey', phone: 'dock.phone', phoneName: 'dock.phoneName', view: 'dock.view', readerFont: 'dock.readerFont' } as const;
 
 export const saved = {
   get(k: keyof typeof KEYS): string | null {
@@ -78,7 +78,18 @@ export const api = {
   reveal: (id: string) => call<unknown>('POST', '/api/reveal', { id }),
   notes: () => call<{ written: number; count: number; total: number }>('POST', '/api/notes', {}),
   backup: () => call<{ exportedAt: number; progress: unknown[]; highlights: unknown[] }>('POST', '/api/backup', {}),
+  /** 阅读视图：一本书的章节清单和「接着读」 */
+  book: (id: string) => call<BookContent>('GET', `/api/book?id=${encodeURIComponent(id)}`),
+  /** 一章的 Markdown 原文 */
+  chapter: async (id: string, file: string) => {
+    const res = await fetch(bookFileUrl(id, file));
+    if (!res.ok) throw new Error(`读不到 ${file}（${res.status}）`);
+    return res.text();
+  },
 };
+
+/** 书目录里的文件；阅读器按 `bookFileUrl(id, '')` 这个前缀解析章节里的相对图片路径 */
+export const bookFileUrl = (id: string, file: string) => `${location.origin}/api/book-file/${encodeURIComponent(id)}/${encodeURIComponent(file)}`;
 
 export const coverUrl = (id: string, mtime: number) => `/api/cover?id=${encodeURIComponent(id)}&v=${Math.round(mtime)}`;
 export const qrUrl = (text: string) => `/api/qr?text=${encodeURIComponent(text)}`;

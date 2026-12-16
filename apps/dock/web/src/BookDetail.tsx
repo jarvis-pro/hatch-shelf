@@ -1,4 +1,4 @@
-import { AudioLines, Check, Copy, FolderOpen, Highlighter, X } from 'lucide-react';
+import { AudioLines, BookOpen, Check, Copy, FolderOpen, Highlighter, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { explain, pushBytes, statusOf, type LibBook, type PhoneState } from '../../shared/types';
@@ -23,6 +23,7 @@ export function BookDetail({
   canReveal,
   leaving,
   onToggle,
+  onRead,
   onClose,
 }: {
   b: LibBook;
@@ -37,6 +38,8 @@ export function BookDetail({
   canReveal: boolean;
   leaving: boolean;
   onToggle(): void;
+  /** 在 Dock 里读这本书；book.yaml 读不出来（没有章节）时不给 */
+  onRead(): void;
   onClose(): void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -192,10 +195,19 @@ export function BookDetail({
       </div>
       {error && <p className="bd-error">{error}</p>}
       {b.errors.length > 0 && <p className="bd-foot">修好后 Dock 会自动重新读取；也可以在仓库里运行 pnpm shelf-pack check 查看。</p>}
-      {can && (
-        <button className={`bd-action${on ? ' on' : ''}`} onClick={onToggle}>
-          {on ? '取消勾选' : '勾选这本书'}
-        </button>
+      {(can || b.chapters > 0) && (
+        <div className="bd-actions">
+          {b.chapters > 0 && (
+            <button className="bd-action on" onClick={onRead}>
+              <BookOpen size={14} /> 阅读
+            </button>
+          )}
+          {can && (
+            <button className={`bd-action${on ? ' on' : ''}`} onClick={onToggle}>
+              {on ? '取消勾选' : '勾选这本书'}
+            </button>
+          )}
+        </div>
       )}
     </div>,
     document.body,

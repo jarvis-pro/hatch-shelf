@@ -9,6 +9,7 @@ import type { LibraryResponse } from '../shared/types';
 import { DOCK_PORT } from './config';
 import { bookDirOf, booksDirOf, expandHome, scanLibrary, type LibEntry } from './library';
 import { Phone, subnets } from './phone';
+import { bookContent, bookFile, readerHtml } from './reader';
 import { backup, currentJob, phoneState, pullNotes, startPush, stopJob } from './sync';
 
 /**
@@ -116,8 +117,25 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
   }
 }
 
+/** 书目录里的文件：`/api/book-file/<id>/<相对路径>`，阅读器按这个前缀解析章节里的相对图片路径 */
+const BOOK_FILE = /^\/api\/book-file\/([a-z0-9-]+)\/(.+)$/;
+
 async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
   const route = `${req.method} ${url.pathname}`;
+  const fileMatch = req.method === 'GET' ? BOOK_FILE.exec(url.pathname) : null;
+  if (fileMatch) {
+    // 和封面一样只给最近一次扫描过的书：iframe 里的图片请求带不上书库路径的请求头
+    let rel: string;
+    try {
+      rel = decodeURIComponent(fileMatch[2]).normalize('NFC');
+    } catch {
+      throw new HttpError(400, '路径不对');
+    }
+    const file = bookFile(fileMatch[1], rel);
+    if (!file) throw new HttpError(404, '书里没有这个文件');
+    res.writeHead(200, { 'Content-Type': file.type, 'Cache-Control': 'no-cache' });
+    return res.end(file.body);
+  }
   switch (route) {
     case 'GET /api/info':
       return json(res, 200, { name, scheme, subnets: subnets(), home: os.homedir(), canPick });
@@ -136,6 +154,17 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       if (!file || !existsSync(file)) throw new HttpError(404, '没有封面');
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' });
       return res.end(readFileSync(file));
+    }
+
+    case 'GET /api/reader':
+      // 手机上同一份阅读器，放开读图的 CSP、接上和外层网页的消息
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return res.end(readerHtml());
+
+    case 'GET /api/book': {
+      const content = bookContent(url.searchParams.get('id') ?? '');
+      if (!content) throw new HttpError(404, '找不到这本书，或者它的 book.yaml 读不出来');
+      return json(res, 200, content);
     }
 
     case 'GET /api/phone': {

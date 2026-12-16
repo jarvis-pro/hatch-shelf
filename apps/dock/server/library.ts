@@ -41,9 +41,12 @@ function latestMtime(dir: string): number {
 }
 
 const cache = new Map<string, { mtime: number; entry: LibEntry }>();
-/** 最近一次扫描里每本书的目录，取封面时用，不用为每张封面再扫一遍书库 */
-const dirs = new Map<string, string>();
-export const bookDirOf = (id: string) => dirs.get(id);
+/** 最近一次扫描里的每本书，取封面、读正文时用，不用为每次请求再扫一遍书库 */
+const last = new Map<string, LibEntry>();
+export const bookDirOf = (id: string) => last.get(id)?.dir;
+export const entryOf = (id: string) => last.get(id);
+/** 按相对 books/ 的路径找最近一次扫描里的书（书库里的跨书链接、next 按路径写） */
+export const entryAt = (relPath: string) => [...last.values()].find((e) => e.info.relPath.normalize('NFC') === relPath.normalize('NFC'));
 
 function readEntry(dir: string, booksDir: string, mtime: number): LibEntry {
   const book: LocalBook = readBook(dir);
@@ -112,8 +115,8 @@ export function scanLibrary(input: string): { booksDir: string; entries: LibEntr
       cache.set(dir, { mtime, entry });
       return entry;
     });
-  dirs.clear();
-  for (const e of entries) dirs.set(e.info.id, e.dir);
+  last.clear();
+  for (const e of entries) last.set(e.info.id, e);
   return { booksDir, entries };
 }
 

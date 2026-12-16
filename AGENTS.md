@@ -10,8 +10,8 @@
 | 目录 | 内容 |
 |---|---|
 | `apps/mobile/` | `@shelf/mobile`：书巢 iOS App，Expo（expo-router，路由在 `apps/mobile/src/app/`，其他代码放在 `apps/mobile/src/` 下的其他目录） |
-| `apps/dock/` | `@shelf/dock`：电脑端控制台。`server/` 是只监听 127.0.0.1:5170 的 Node 服务，`web/` 是 Vite + React 网页，`shared/` 两边共用；读书库、和手机比对、推送（README 第 5.2 节） |
-| `packages/reader/` | `@shelf/reader`：WebView 里运行的阅读器（markdown-it + highlight.js + KaTeX + Mermaid），`build.mjs` 打成 `apps/mobile/assets/reader/index.html` |
+| `apps/dock/` | `@shelf/dock`：电脑端控制台。`server/` 是只监听 127.0.0.1:5170 的 Node 服务，`web/` 是 Vite + React 网页，`shared/` 两边共用；读书库、和手机比对、推送，也能在网页里读书（README 第 5.2 节） |
+| `packages/reader/` | `@shelf/reader`：WebView 里运行的阅读器（markdown-it + highlight.js + KaTeX + Mermaid），`build.mjs` 打成 `apps/mobile/assets/reader/index.html`；Dock 用它打出的同一份（`apps/dock/dist/reader.html`） |
 | `packages/spec/` | `@shelf/spec`：book.yaml 的 zod schema、容错解析、导入安全规则。App、Dock 与 CLI 共用，**不得依赖 Node 或 RN 专有 API** |
 | `packages/library/` | `@shelf/library`：依赖 Node 的书库逻辑（找书、校验、打包、切段、原声）和 shelf-pack 命令行 |
 | `apps/mobile/samples/` | 随安装包发布的 2 本示例书（shelf-guide、markdown-cheatsheet），也是 shelf-pack 测试用的书 |

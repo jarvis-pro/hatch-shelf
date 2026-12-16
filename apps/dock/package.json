@@ -5,10 +5,11 @@
   "type": "module",
   "description": "电脑端控制台：读本地书库，与手机比对后勾选推送（README 第 5.2 节）",
   "scripts": {
-    "start": "vite build && tsx server/main.ts",
-    "dev": "tsx watch server/main.ts --dev",
+    "start": "vite build && pnpm build:reader && tsx server/main.ts",
+    "dev": "pnpm build:reader && tsx watch server/main.ts --dev",
     "dev:web": "vite",
-    "build": "vite build",
+    "build": "vite build && pnpm build:reader",
+    "build:reader": "node ../../packages/reader/build.mjs dist/reader.html",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -40,6 +40,7 @@ export function Books({
   selectable,
   onToggle,
   onConnect,
+  onRead,
 }: {
   books: LibBook[];
   /** 书库 books 目录的完整路径，详情里显示和复制书的路径用 */
@@ -56,6 +57,8 @@ export function Books({
   selectable(b: LibBook): boolean;
   onToggle(ids: string[], on: boolean): void;
   onConnect(): void;
+  /** 在 Dock 里读这本书 */
+  onRead(id: string): void;
 }) {
   const [view, setView] = useState<View>(() => (saved.get('view') === 'list' ? 'list' : 'grid'));
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -187,7 +190,8 @@ export function Books({
   });
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
-      if (typing(e.target) || document.querySelector('[aria-modal="true"]')) return;
+      // 弹窗开着、或者正在读书（封面墙藏在阅读视图后面）时不抢按键
+      if (typing(e.target) || document.querySelector('[aria-modal="true"], .main.reader')) return;
       if (e.key === '/' && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         search.current?.focus();
@@ -363,6 +367,11 @@ export function Books({
           onToggle={() => {
             const b = detail.shown;
             if (b) press(b, false);
+          }}
+          onRead={() => {
+            const b = detail.shown;
+            setDetailId(null);
+            if (b) onRead(b.id);
           }}
           onClose={() => setDetailId(null)}
         />

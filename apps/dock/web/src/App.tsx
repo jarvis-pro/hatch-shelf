@@ -6,6 +6,7 @@ import { ConnectModal } from './ConnectModal';
 import { FirstRun } from './FirstRun';
 import { FloatBar } from './FloatBar';
 import { usePresence } from './motion';
+import { Reader, type ReadTarget } from './Reader';
 import { Sidebar } from './Sidebar';
 import { Toast, type Notice } from './Toast';
 import { TopBar } from './TopBar';
@@ -46,6 +47,8 @@ export function App() {
   const [job, setJob] = useState<Job | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<'notes' | 'backup' | null>(null);
+  /** 在读的书：跨书链接、「接着读」往上叠，返回一层层退回去，退空回到书库 */
+  const [reading, setReading] = useState<ReadTarget[]>([]);
   // 扫码弹窗关掉后多留一会儿播退场
   const connectModal = usePresence(connecting && info ? info : null);
 
@@ -301,7 +304,18 @@ export function App() {
         onConnect={() => setConnecting(true)}
         onDisconnect={disconnect}
       />
-      <main className="main">
+      {reading.length > 0 && (
+        <Reader
+          target={reading[reading.length - 1]}
+          books={books}
+          canBack={reading.length > 1}
+          onOpen={(t) => setReading((r) => [...r, t])}
+          onBack={() => setReading((r) => r.slice(0, -1))}
+          onNotice={setNotice}
+        />
+      )}
+      {/* 读书时封面墙只是藏起来，返回后滚动位置、视图和筛选都还在 */}
+      <main className="main" hidden={reading.length > 0}>
         <Sidebar books={books} counts={counts} loading={library === null} online={phone?.status === 'online'} filter={filter} onFilter={setFilter} />
         <section className="panel">
           <Books
@@ -318,6 +332,7 @@ export function App() {
             selectable={selectable}
             onToggle={toggle}
             onConnect={() => setConnecting(true)}
+            onRead={(id) => setReading([{ id }])}
           />
           <FloatBar
             phone={phone}

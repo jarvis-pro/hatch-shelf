@@ -1,5 +1,6 @@
 /** 服务端和网页共用的类型与状态判断；不依赖 Node */
 import type { DeviceBook, SessionItem } from '@shelf/spec';
+import type { NextRead } from '../../mobile/src/reader/bridge';
 
 /** 列表里的一本书 */
 export interface LibBook {
@@ -102,4 +103,15 @@ export interface Job {
   state: 'confirm' | 'pushing' | 'done' | 'rejected' | 'failed' | 'stopped';
   items: JobItem[];
   error?: string;
+}
+
+/** 阅读视图打开一本书时要的东西：章节清单和最后一章末尾的「接着读」（README 第 5.2 节「在 Dock 里读书」） */
+export interface BookContent {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  /** 章节文件名和标题（第一个 H1，没有时用文件名），顺序同 book.yaml */
+  chapters: { file: string; title: string }[];
+  /** book.yaml 的 next：书库里按路径写，这里换成书库里那本书的 id；书库里找不到的那本 title 为 null */
+  next: NextRead[];
 }

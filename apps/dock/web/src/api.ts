@@ -1,7 +1,7 @@
 import type { BookContent, Job, LibraryResponse, PhoneState } from '../../shared/types';
 
 /** 浏览器里记住的东西：书库路径、配对密钥、手机地址都只在 localStorage，服务端不落盘 */
-const KEYS = { library: 'dock.library', pairKey: 'dock.pairKey', phone: 'dock.phone', phoneName: 'dock.phoneName', view: 'dock.view', readerFont: 'dock.readerFont' } as const;
+const KEYS = { library: 'dock.library', pairKey: 'dock.pairKey', phone: 'dock.phone', phoneName: 'dock.phoneName', view: 'dock.view' } as const;
 
 export const saved = {
   get(k: keyof typeof KEYS): string | null {

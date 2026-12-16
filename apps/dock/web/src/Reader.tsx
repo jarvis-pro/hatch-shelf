@@ -1,9 +1,9 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseBookLink, parseLibraryLink } from '@shelf/spec';
 import type { FromReader, ReaderTheme, ToReader, TocItem } from '../../../mobile/src/reader/bridge';
 import type { BookContent, LibBook } from '../../shared/types';
-import { api, bookFileUrl, saved } from './api';
+import { api, bookFileUrl } from './api';
 import type { Notice } from './Toast';
 
 /** 想打开的位置：哪本书，可选到哪一章、哪一节（跨书链接、「接着读」都会带） */
@@ -13,10 +13,11 @@ export interface ReadTarget {
   anchor?: string;
 }
 
-/** 字号刻度与手机设置页一致（apps/mobile/src/reader/theme.ts 的 FONT_SIZES），默认也是 16 */
-const FONT_SIZES = [14, 16, 18, 20, 22, 24];
-const DEFAULT_FONT = 16;
-/** 行距、代码折行沿用手机的默认值 */
+/**
+ * 字号、行距、代码折行用手机的默认值（apps/mobile/src/reader/theme.ts），Dock 里不调。
+ * 别加回顶栏的字号和翻章按钮：章标题、第几章和侧栏、正文里的 CHAPTER 标题重复，用户拍板去掉；翻章用侧栏、← → 和「接着读」
+ */
+const FONT_SIZE = 16;
 const LINE_HEIGHT = 1.85;
 
 /** 这次打开页面后每本书读到第几章：回到同一本书时接着读 */
@@ -63,9 +64,8 @@ export function Reader({
   const [idx, setIdx] = useState(0);
   const [toc, setToc] = useState<TocItem[]>([]);
   const [anchor, setAnchor] = useState<string | undefined>();
-  const [fontSize, setFontSize] = useState(() => Number(saved.get('readerFont')) || DEFAULT_FONT);
   const dark = useSystemDark();
-  const theme: ReaderTheme = { mode: dark ? 'dark' : 'light', fontSize, lineHeight: LINE_HEIGHT, wrapCode: false };
+  const theme: ReaderTheme = { mode: dark ? 'dark' : 'light', fontSize: FONT_SIZE, lineHeight: LINE_HEIGHT, wrapCode: false };
   const themeRef = useRef(theme);
   themeRef.current = theme;
   /** 换章后要滚到的小节；加载完就清掉 */
@@ -220,15 +220,7 @@ export function Reader({
     return () => document.removeEventListener('keydown', key);
   }, [goTo, idx, onBack]);
 
-  const changeFont = (delta: 1 | -1) => {
-    const i = FONT_SIZES.indexOf(fontSize);
-    const next = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, (i < 0 ? FONT_SIZES.indexOf(DEFAULT_FONT) : i) + delta))];
-    setFontSize(next);
-    saved.set('readerFont', String(next));
-  };
-
   const info = books.find((b) => b.id === target.id);
-  const chapter = content?.chapters[idx];
   // 本章目录只列 H2、H3：H1 就是章标题，已经在章节列表里
   const sections = toc.filter((t) => t.level > 1);
 
@@ -268,32 +260,6 @@ export function Reader({
         ))}
       </nav>
       <section className="panel reader-panel">
-        <div className="toolbar">
-          <span className="title">{chapter?.title ?? ''}</span>
-          {content && (
-            <span className="dim">
-              第 {idx + 1} / {content.chapters.length} 章
-            </span>
-          )}
-          <span className="spacer" />
-          <div className="reader-tools">
-            <button onClick={() => changeFont(-1)} disabled={fontSize <= FONT_SIZES[0]} title="字号变小" aria-label="字号变小">
-              <Minus size={14} />
-            </button>
-            <span className="reader-font">{fontSize}</span>
-            <button onClick={() => changeFont(1)} disabled={fontSize >= FONT_SIZES[FONT_SIZES.length - 1]} title="字号变大" aria-label="字号变大">
-              <Plus size={14} />
-            </button>
-          </div>
-          <div className="reader-tools">
-            <button onClick={() => goTo(idx - 1)} disabled={!content || idx === 0} title="上一章（←）" aria-label="上一章">
-              <ChevronLeft size={16} />
-            </button>
-            <button onClick={() => goTo(idx + 1)} disabled={!content || idx >= content.chapters.length - 1} title="下一章（→）" aria-label="下一章">
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
         {error && <p className="reader-error">{error}</p>}
         <iframe ref={frame} className="reader-frame" src="/api/reader" title="正文" />
       </section>

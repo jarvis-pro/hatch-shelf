@@ -1142,6 +1142,12 @@ img.cover.in {
     background-color var(--dur-fast),
     box-shadow var(--dur-fast);
 }
+/* 点书是进正文，勾选只认这个圈：圈只有 22px，往外放 6px 的点击范围 */
+.check::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
 /* 勾选圈平时不露面：悬停、聚焦时出现；已经勾了书之后，所有能勾的都亮出来 */
 .tile:hover .check,
 .tile:focus-visible .check,

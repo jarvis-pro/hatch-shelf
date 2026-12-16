@@ -23,8 +23,9 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName
 
 /**
  * 封面墙（或列表）：按分组排，每组右上角「全选」只选能推的书。
+ * 点书直接进正文（Reader.tsx）；勾选推送点右下角的勾选圈、按空格，Shift + 点击从上一次勾的那本连选到这本。
  * 键盘：整面墙只占一个 Tab 位，方向键在书之间走，空格勾选，Shift 连选，回车看详情，⌘A 全选眼前能推的，/ 搜索，Esc 收起详情或清空勾选。
- * 不能勾选的书（已同步、手机没连上、校验未通过）点了打开详情，说明原因
+ * 勾不了的书（已同步、手机没连上、校验未通过）按空格或点勾选位置打开详情，说明原因；book.yaml 读不出来、没法读的书点了也打开详情
  */
 export function Books({
   books,
@@ -117,7 +118,7 @@ export function Books({
 
   const selectAll = () => onToggle(order.filter(selectable).map((b) => b.id), true);
 
-  /** 点封面或按空格：能勾就勾（按住 Shift 从上一次勾的那本连选到这本），不能勾就打开详情说明原因 */
+  /** 点勾选圈、按空格或 Shift + 点击：能勾就勾（按住 Shift 从上一次勾的那本连选到这本），不能勾就打开详情说明原因 */
   const press = (b: LibBook, shift: boolean) => {
     const from = shift && anchor.current !== b.id ? order.findIndex((x) => x.id === anchor.current) : -1;
     if (from >= 0) {
@@ -341,6 +342,7 @@ export function Books({
                       tabbable={b.id === tabId}
                       detailOpen={b.id === detailId}
                       onPress={(shift) => press(b, shift)}
+                      onOpen={() => (b.chapters > 0 ? onRead(b.id) : setDetailId((d) => (d === b.id ? null : b.id)))}
                       onInfo={() => setDetailId((d) => (d === b.id ? null : b.id))}
                       onFocus={() => setFocusId(b.id)}
                     />
@@ -381,7 +383,7 @@ export function Books({
 }
 
 /**
- * 一本书。封面上只放要处理的事：左上角状态（新书 / 有更新 / 校验未通过），左下角手机上的新笔记，
+ * 一本书，点了直接进正文。封面上只放要处理的事：左上角状态（新书 / 有更新 / 校验未通过），左下角手机上的新笔记，
  * 右下角勾选圈（悬停、聚焦或已经开始勾选时才出现），右上角悬停时的「详情」；推送时封面底部显示进度。
  * 有没有原声写在书名后面，不占封面
  */
@@ -395,6 +397,7 @@ function Tile({
   tabbable,
   detailOpen,
   onPress,
+  onOpen,
   onInfo,
   onFocus,
 }: {
@@ -407,7 +410,10 @@ function Tile({
   /** 整面墙里只有一本书能被 Tab 到，其余靠方向键 */
   tabbable: boolean;
   detailOpen: boolean;
+  /** 勾选（勾选圈、Shift + 点击） */
   onPress(shift: boolean): void;
+  /** 点书：进正文 */
+  onOpen(): void;
   onInfo(): void;
   onFocus(): void;
 }) {
@@ -449,7 +455,7 @@ function Tile({
       aria-disabled={!can}
       aria-label={`${b.title}，${sub[1]}`}
       tabIndex={tabbable ? 0 : -1}
-      onClick={(e) => onPress(e.shiftKey)}
+      onClick={(e) => (e.shiftKey ? onPress(true) : onOpen())}
       onFocus={onFocus}
     >
       <div className={`cover-wrap ${on || (pushing && item?.state !== 'done') ? 'selected' : ''} ${pushing ? 'locked' : ''}`}>
@@ -472,9 +478,18 @@ function Tile({
         {item?.state === 'uploading' && <UploadProgress item={item} />}
         {/* 勾一直在，靠 .on 弹出来，勾选和取消都有过程 */}
         {can && !pushing && (
-          <span className={`check ${on ? 'on' : ''}`}>
+          <button
+            className={`check ${on ? 'on' : ''}`}
+            tabIndex={-1}
+            title={on ? '取消勾选（空格）' : '勾选（空格）'}
+            aria-label={on ? '取消勾选' : '勾选'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPress(e.shiftKey);
+            }}
+          >
             <Check size={13} strokeWidth={3} />
-          </span>
+          </button>
         )}
       </div>
       {/* 不放进 .cover-wrap：列表视图里它要排到这一行的最右边 */}

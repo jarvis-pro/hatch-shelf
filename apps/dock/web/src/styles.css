@@ -76,6 +76,8 @@
   --scrim-strong: #111318d9;
   --chip: #ffffffe6;
   /* 文字封面是书的内容，不跟主题变 */
+  /* 阅读器的纸面底色（packages/reader/src/style.css 的 --bg）：阅读页长出来、缩回去的替身用它 */
+  --paper-bg: #f6f7fa;
   --paper: #f3eee4;
   --paper-ink: #1a1a1a;
   --paper-ink-2: #4a4640;
@@ -96,6 +98,8 @@
   --e-2: 0 1px 2px #1e2a5a0a, 0 10px 28px #1e2a5a12;
   --e-2-up: 0 1px 2px #1e2a5a0f, 0 12px 30px #1e2a5a1f;
   --e-3: 0 2px 6px #1e2a5a0f, 0 18px 40px #1e2a5a24;
+  /* 同一档阴影的 filter 写法：给 clip-path 裁着的浮层用 */
+  --e-3-drop: drop-shadow(0 2px 6px #1e2a5a0f) drop-shadow(0 18px 40px #1e2a5a24);
   --e-4: 0 4px 12px #1e2a5a14, 0 24px 64px #1e2a5a33;
   --e-cover: 0 1px 2px #1e2a5a29, 0 6px 14px #1e2a5a33;
   --e-cover-up: 0 2px 4px #1e2a5a29, 0 14px 28px #1e2a5a40;
@@ -158,10 +162,12 @@
     --field: #00000040;
     --thumb: #ffffff29;
     --cover-empty: #2a2e39;
+    --paper-bg: #0e1015;
     --e-1: 0 1px 3px #00000066;
     --e-2: 0 1px 2px #00000033, 0 10px 28px #0000004d;
     --e-2-up: 0 1px 2px #00000040, 0 12px 30px #00000066;
     --e-3: 0 2px 6px #00000040, 0 18px 40px #00000080;
+    --e-3-drop: drop-shadow(0 2px 6px #00000040) drop-shadow(0 18px 40px #00000080);
     --e-4: 0 4px 12px #0000004d, 0 24px 64px #000000a6;
     --e-cover: 0 1px 2px #00000066, 0 6px 14px #00000080;
     --e-cover-up: 0 2px 4px #00000066, 0 14px 28px #000000a6;
@@ -1799,11 +1805,18 @@ button.primary.big:hover:not(:disabled) {
   cursor: progress;
 }
 
-/* 一本书的详情：贴在封面旁边的浮层，位置由 BookDetail.tsx 算好写在 style 里 */
-.book-detail {
+/*
+ * 一本书的详情：贴着封面边上的浮层，位置由 BookDetail.tsx 算好写在外层 .bd-float 的 style 里。
+ * 左右两边从封面边上抽出来（分镜 ②），贴着封面那一侧没有圆角；展开、收起用 clip-path 裁（BookDetail.tsx 的 reveal），
+ * 所以阴影画在外层，跟着裁出来的形状走
+ */
+.bd-float {
   position: fixed;
   z-index: 12;
-  width: 300px;
+  filter: var(--e-3-drop);
+}
+.book-detail {
+  width: 320px;
   max-height: calc(100vh - 24px);
   overflow-y: auto;
   display: flex;
@@ -1811,14 +1824,24 @@ button.primary.big:hover:not(:disabled) {
   gap: 12px;
   padding: 16px;
   border-radius: var(--r-xl);
-  box-shadow: var(--e-3);
   font-size: 12px;
   line-height: 1.5;
-  animation: zoom-in var(--dur) var(--ease-out);
+}
+.book-detail.right {
+  border-radius: 0 var(--r-xl) var(--r-xl) 0;
+}
+.book-detail.left {
+  border-radius: var(--r-xl) 0 0 var(--r-xl);
 }
 .book-detail.leaving {
   pointer-events: none;
-  animation: zoom-out var(--dur-exit) var(--ease-in) forwards;
+}
+/* 详情开着时其他书压暗，眼睛落在这一本和它的详情上 */
+.tile[data-id] {
+  transition: opacity var(--dur) var(--ease-out);
+}
+.body:has(.tile.detail-open) .tile[data-id]:not(.detail-open) {
+  opacity: 0.35;
 }
 .book-detail p {
   margin: 0;
@@ -1962,18 +1985,6 @@ button.primary.big:hover:not(:disabled) {
 .bd-action.on:hover {
   background: var(--fill-3);
   filter: none;
-}
-@keyframes zoom-in {
-  from {
-    opacity: 0;
-    transform: scale(var(--scale-in));
-  }
-}
-@keyframes zoom-out {
-  to {
-    opacity: 0;
-    transform: scale(var(--scale-in));
-  }
 }
 
 /* 书库还在读时的占位：一道微光从右扫到左 */
@@ -2139,47 +2150,174 @@ button.primary.big:hover:not(:disabled) {
 }
 
 /*
- * 在 Dock 里读书（Reader.tsx，README 第 5.2 节「在 Dock 里读书」）：和书库同一副骨架，左边侧栏换成章节和本章目录，
- * 右边面板里只有手机上同一份阅读器（iframe），没有顶栏。正文的样式归阅读器（packages/reader/src/style.css），这里不碰
+ * 在 Dock 里读书（Reader.tsx，README 第 5.2 节「在 Dock 里读书」，设计稿「Dock · 阅读（重设计 v2）」A）：沉浸式，
+ * 阅读页盖住顶栏和书库。书库只是藏起来、还占着位置，退回时能量到那一格封面（App.tsx）。
+ * 左边 264 宽的章节栏，右边纸面铺满窗口高度。正文的样式归阅读器（packages/reader/src/style.css），这里不碰
  */
-.main[hidden] {
-  display: none;
+.app > .topbar,
+.main.library {
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out),
+    visibility 0s;
+}
+.app.reading > .topbar,
+.app.reading > .main.library {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, var(--dur-slow);
+}
+.app.reading > .topbar {
+  transform: translateY(-100%);
+}
+/* 替身：从封面飞到章节栏的封面图、长成纸面的外框（morph.ts 的 fly），不接点击 */
+.morph-ghost {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  pointer-events: none;
+}
+.morph-ghost.morph-cover {
+  object-fit: cover;
+}
+.main.reader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 16px;
+  gap: 16px;
+  animation: none;
+}
+/* 退回书库：章节栏淡出，纸面交给替身缩回封面（替身飞的时候把纸面藏起来；飞不了时纸面自己淡出） */
+.main.reader.leaving {
+  pointer-events: none;
+}
+.main.reader.leaving .reader-side,
+.main.reader.leaving .reader-panel {
+  opacity: 0;
+  transition: opacity var(--dur-exit) var(--ease-in);
 }
 .reader-side {
-  width: 248px;
+  width: 264px;
+  padding-top: 0;
+  overflow: hidden;
 }
 .reader-back {
+  align-self: flex-start;
+  gap: 4px;
+  padding: 0 12px 0 6px;
   color: var(--fg2);
-  margin-bottom: 6px;
 }
 .reader-book {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 12px 10px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 12px 14px;
 }
-.reader-book b {
-  font-size: 15px;
+.reader-cover {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 68px;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--cover-empty);
+  box-shadow: var(--e-cover);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.reader-cover .cover {
+  border-radius: inherit;
+}
+.reader-book-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.reader-book-text > b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
   line-height: 1.4;
 }
-.reader-book span {
+.reader-book-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--fg3);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
+}
+.reader-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--fg3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.reader-progress i {
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  overflow: hidden;
+}
+.reader-progress i b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+.reader-chapters {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
 }
 .reader-chapter .item {
+  position: relative;
   width: 100%;
+}
+/* 当前章的白底是一块单独的高亮（.reader-pill），换章时从旧章滑过来（分镜 ③），所以按钮自己不画底 */
+.reader-chapter .item.on {
+  background: none;
+  border-color: transparent;
+}
+.reader-chapter .item > :not(.reader-pill) {
+  position: relative;
+}
+.reader-chapter .reader-pill {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--glass-stroke);
+  border-radius: inherit;
+  background: var(--glass-on);
+  box-shadow: var(--e-1);
 }
 .reader-chapter .count {
   flex: none;
 }
+.reader-chapter .item.on .count {
+  color: var(--accent-fg);
+}
+/* 本章目录：外层按高度收放、裁切着露出内容（Reader.tsx 的 TocBlock），里层画竖线 */
 .reader-toc {
+  display: flow-root;
+  overflow: clip;
+}
+.reader-toc-in {
   display: flex;
   flex-direction: column;
   margin: 2px 0 6px 22px;
   padding-left: 10px;
   border-left: 1px solid var(--line-strong);
-  animation: rise-in-flat var(--dur) var(--ease-out);
 }
 .toc-item {
   padding: 5px 8px;
@@ -2204,6 +2342,17 @@ button.primary.big:hover:not(:disabled) {
   color: var(--accent-fg);
   font-weight: 600;
 }
+.reader-keys {
+  margin: 0;
+  padding: 12px 12px 2px;
+  color: var(--fg4);
+  font-size: 11px;
+}
+/* 纸面：底色和阅读器的一样，替身长成纸面后无缝换成真身 */
+.reader-panel {
+  background: var(--paper-bg);
+  border-color: var(--line);
+}
 .reader-error {
   margin: 0;
   padding: 10px 24px;
@@ -2217,6 +2366,12 @@ button.primary.big:hover:not(:disabled) {
   width: 100%;
   border: 0;
   display: block;
+}
+/* 减少动态效果：替身不飞（morph.ts），顶栏不上收，阅读页和书库之间只交叉淡化 */
+@media (prefers-reduced-motion: reduce) {
+  .app.reading > .topbar {
+    transform: none;
+  }
 }
 .bd-actions {
   display: flex;

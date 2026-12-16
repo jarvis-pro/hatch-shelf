@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { pushable, statusOf, type Job, type JobItem, type LibBook, type PhoneState } from '../../shared/types';
 import { coverUrl, mb, saved, shortPath } from './api';
 import { BookDetail } from './BookDetail';
+import { boxOf, COVER_RADIUS, type Box, type MorphOrigin } from './morph';
 import { usePresence, useSmooth } from './motion';
 import { TextCover } from './TextCover';
 
@@ -58,8 +59,8 @@ export function Books({
   selectable(b: LibBook): boolean;
   onToggle(ids: string[], on: boolean): void;
   onConnect(): void;
-  /** 在 Dock 里读这本书 */
-  onRead(id: string): void;
+  /** 在 Dock 里读这本书；from 是阅读页从哪儿长出来（这一格封面，或详情框） */
+  onRead(id: string, from: MorphOrigin | null): void;
 }) {
   const [view, setView] = useState<View>(() => (saved.get('view') === 'list' ? 'list' : 'grid'));
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -115,6 +116,17 @@ export function Books({
 
   const detailBook = useMemo(() => books.find((b) => b.id === detailId) ?? null, [books, detailId]);
   const detail = usePresence(detailBook);
+
+  /** 这本书的封面此刻在哪儿、是哪张图：阅读页从它长出来，封面飞去章节栏 */
+  const coverOf = (id: string) => {
+    const wrap = wall.current?.querySelector<HTMLElement>(`.tile[data-id="${CSS.escape(id)}"] .cover-wrap`);
+    return wrap ? { box: boxOf(wrap), src: wrap.querySelector<HTMLImageElement>('img.cover')?.currentSrc || null } : null;
+  };
+  const read = (id: string, card?: { box: Box; radius: string }) => {
+    const c = coverOf(id);
+    const shell = card ?? (c && { box: c.box, radius: COVER_RADIUS });
+    onRead(id, shell ? { shell: shell.box, radius: shell.radius, fill: card ? '--float' : '--cover-empty', cover: c?.box ?? null, src: c?.src ?? null } : null);
+  };
 
   const selectAll = () => onToggle(order.filter(selectable).map((b) => b.id), true);
 
@@ -342,7 +354,7 @@ export function Books({
                       tabbable={b.id === tabId}
                       detailOpen={b.id === detailId}
                       onPress={(shift) => press(b, shift)}
-                      onOpen={() => (b.chapters > 0 ? onRead(b.id) : setDetailId((d) => (d === b.id ? null : b.id)))}
+                      onOpen={() => (b.chapters > 0 ? read(b.id) : setDetailId((d) => (d === b.id ? null : b.id)))}
                       onInfo={() => setDetailId((d) => (d === b.id ? null : b.id))}
                       onFocus={() => setFocusId(b.id)}
                     />
@@ -370,10 +382,10 @@ export function Books({
             const b = detail.shown;
             if (b) press(b, false);
           }}
-          onRead={() => {
+          onRead={(card) => {
             const b = detail.shown;
             setDetailId(null);
-            if (b) onRead(b.id);
+            if (b) read(b.id, card);
           }}
           onClose={() => setDetailId(null)}
         />

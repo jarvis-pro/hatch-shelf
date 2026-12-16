@@ -156,10 +156,12 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       return res.end(readFileSync(file));
     }
 
-    case 'GET /api/reader':
-      // 手机上同一份阅读器，放开读图的 CSP、接上和外层网页的消息
+    case 'GET /api/reader': {
+      // 手机上同一份阅读器，放开读图的 CSP、接上和外层网页的消息。先读再写头：没构建时走下面的 500，不能写两遍头
+      const html = readerHtml();
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return res.end(readerHtml());
+      return res.end(html);
+    }
 
     case 'GET /api/book': {
       const content = bookContent(url.searchParams.get('id') ?? '');

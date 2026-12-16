@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { pushable, statusOf, type Job, type LibBook, type LibraryResponse, type PhoneState } from '../../shared/types';
 import { api, saved, shortPath, type DockInfo } from './api';
 import { Books, type Filter } from './Books';
 import { ConnectModal } from './ConnectModal';
 import { FirstRun } from './FirstRun';
 import { FloatBar } from './FloatBar';
+import { COVER_RADIUS, fly, token, visible, boxOf, type MorphBack, type MorphOrigin } from './morph';
 import { usePresence } from './motion';
 import { Reader, type ReadTarget } from './Reader';
 import { Sidebar } from './Sidebar';
@@ -49,6 +50,12 @@ export function App() {
   const [busy, setBusy] = useState<'notes' | 'backup' | null>(null);
   /** 在读的书：跨书链接、「接着读」往上叠，返回一层层退回去，退空回到书库 */
   const [reading, setReading] = useState<ReadTarget[]>([]);
+  /** 阅读页从书库的哪儿长出来（Books 点封面或详情框里的「阅读」时量好） */
+  const [origin, setOrigin] = useState<MorphOrigin | null>(null);
+  /** 退回书库时要缩回去的纸面和封面，等书库重新显示出来再飞 */
+  const backTo = useRef<MorphBack | null>(null);
+  // 退回书库时阅读页多留一会儿：章节栏淡出，纸面交给替身缩回封面
+  const reader = usePresence(reading.length > 0 ? reading : null);
   // 扫码弹窗关掉后多留一会儿播退场
   const connectModal = usePresence(connecting && info ? info : null);
 
@@ -165,6 +172,26 @@ export function App() {
   }, []);
 
   const books = useMemo(() => library?.books ?? [], [library]);
+
+  // 分镜 ① 倒放：纸面缩回原来那一格封面，章节栏的封面飞回去。那一格滚出去了就先滚到它；筛选掉了就不飞
+  useLayoutEffect(() => {
+    const to = backTo.current;
+    backTo.current = null;
+    if (!to || reading.length > 0) return;
+    const wrap = document.querySelector<HTMLElement>(`.library .tile[data-id="${CSS.escape(to.id)}"] .cover-wrap`);
+    if (!wrap) return;
+    wrap.scrollIntoView({ block: 'nearest' });
+    const at = boxOf(wrap);
+    if (!visible(at)) return;
+    void fly({
+      from: to.panel,
+      to: at,
+      fill: [token('--paper-bg'), token('--cover-empty')],
+      radius: [token('--r-xl'), COVER_RADIUS],
+      hide: [wrap, document.querySelector<HTMLElement>('.main.reader .reader-panel')],
+    });
+    if (to.cover && to.src) void fly({ from: to.cover, to: at, src: to.src, radius: ['2px 4px 4px 2px', COVER_RADIUS], hide: [wrap] });
+  }, [reading.length]);
   // 选中的书在状态变化后（比如推完了）不再可推时自动去掉
   const selectable = useCallback((b: LibBook) => !active && pushable(b, phone), [active, phone]);
   const chosen = books.filter((b) => selected.has(b.id) && selectable(b));
@@ -293,7 +320,7 @@ export function App() {
   };
 
   return (
-    <Shell>
+    <Shell reading={reading.length > 0}>
       <TopBar
         info={info}
         libPath={shortPath(libPath, info?.home)}
@@ -304,18 +331,8 @@ export function App() {
         onConnect={() => setConnecting(true)}
         onDisconnect={disconnect}
       />
-      {reading.length > 0 && (
-        <Reader
-          target={reading[reading.length - 1]}
-          books={books}
-          canBack={reading.length > 1}
-          onOpen={(t) => setReading((r) => [...r, t])}
-          onBack={() => setReading((r) => r.slice(0, -1))}
-          onNotice={setNotice}
-        />
-      )}
-      {/* 读书时封面墙只是藏起来，返回后滚动位置、视图和筛选都还在 */}
-      <main className="main" hidden={reading.length > 0}>
+      {/* 读书时封面墙只是藏起来（还占着位置，退回时能量到那一格），返回后滚动位置、视图和筛选都还在 */}
+      <main className="main library" aria-hidden={reading.length > 0 || undefined}>
         <Sidebar books={books} counts={counts} loading={library === null} online={phone?.status === 'online'} filter={filter} onFilter={setFilter} />
         <section className="panel">
           <Books
@@ -332,7 +349,10 @@ export function App() {
             selectable={selectable}
             onToggle={toggle}
             onConnect={() => setConnecting(true)}
-            onRead={(id) => setReading([{ id }])}
+            onRead={(id, from) => {
+              setOrigin(from);
+              setReading([{ id }]);
+            }}
           />
           <FloatBar
             phone={phone}
@@ -347,6 +367,21 @@ export function App() {
           />
         </section>
       </main>
+      {reader.shown && (
+        <Reader
+          target={reader.shown[reader.shown.length - 1]}
+          books={books}
+          canBack={reader.shown.length > 1}
+          origin={origin}
+          leaving={reader.leaving}
+          onOpen={(t, here) => setReading((r) => [...r.slice(0, -1), { ...r[r.length - 1], ...here, anchor: undefined }, t])}
+          onBack={(to) => {
+            backTo.current = to ?? null;
+            setReading((r) => r.slice(0, -1));
+          }}
+          onNotice={setNotice}
+        />
+      )}
       {connectModal.shown && (
         <ConnectModal
           info={connectModal.shown}
@@ -365,9 +400,9 @@ export function App() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, reading }: { children: React.ReactNode; reading?: boolean }) {
   return (
-    <div className="app">
+    <div className={`app${reading ? ' reading' : ''}`}>
       <div className="glow glow-a" />
       <div className="glow glow-b" />
       {children}

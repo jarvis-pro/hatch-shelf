@@ -2379,6 +2379,71 @@ button.primary.big:hover:not(:disabled) {
   border: 0;
   display: block;
 }
+/*
+ * 窗口窄（< 1180）：章节栏收成 72 宽的细条，只留返回箭头、小封面和章号，把宽度让给正文；
+ * 鼠标移上去或键盘聚焦进来时展开成原来 264 宽，浮在纸面上面，纸面不跟着挪
+ */
+@media (max-width: 1180px) {
+  .main.reader {
+    --rail: 72px;
+  }
+  .reader-side {
+    position: absolute;
+    z-index: 3;
+    top: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: calc(var(--rail) + 16px);
+    padding: 8px 8px 0;
+    border: 1px solid transparent;
+    border-radius: var(--r-xl);
+    transition:
+      width var(--dur) var(--ease-out),
+      background-color var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out);
+  }
+  .reader-panel {
+    margin-left: calc(var(--rail) + 16px);
+  }
+  /* 书名那块按展开的宽度排好，收起时只是被裁掉，展开时不重新折行 */
+  .reader-book {
+    width: 262px;
+    flex: none;
+  }
+  .reader-side .reader-back .name,
+  .reader-book-text,
+  .reader-side > .label,
+  .reader-chapter .name,
+  .reader-keys {
+    transition: opacity var(--dur) var(--ease-out);
+  }
+  .reader-side:not(:hover, :has(:focus-visible)) .reader-back .name,
+  .reader-side:not(:hover, :has(:focus-visible)) .reader-book-text,
+  .reader-side:not(:hover, :has(:focus-visible)) > .label,
+  .reader-side:not(:hover, :has(:focus-visible)) .reader-chapter .name,
+  .reader-side:not(:hover, :has(:focus-visible)) .reader-keys {
+    opacity: 0;
+  }
+  .reader-side:not(:hover, :has(:focus-visible)) .reader-toc {
+    display: none;
+  }
+  .reader-side:not(:hover, :has(:focus-visible)) .reader-chapters {
+    scrollbar-width: none;
+  }
+  .reader-side:is(:hover, :has(:focus-visible)) {
+    width: 280px;
+    background: var(--float);
+    border-color: var(--glass-stroke);
+    box-shadow: var(--e-3);
+    backdrop-filter: blur(16px);
+    /* 鼠标擦过不展开 */
+    transition-delay: 80ms;
+  }
+  .reader-side:is(:hover, :has(:focus-visible)) :is(.reader-back .name, .reader-book-text, .label, .reader-chapter .name, .reader-keys) {
+    transition-delay: 80ms;
+  }
+}
 /* 减少动态效果：替身不飞（morph.ts），顶栏不上收，阅读页和书库之间只交叉淡化 */
 @media (prefers-reduced-motion: reduce) {
   .app.reading > .topbar {
